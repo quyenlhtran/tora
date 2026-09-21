@@ -1,0 +1,10 @@
+// A proof that A is a subset of A union B
+sets: A, B
+elements: x
+
+goal: subset(A, union(A, B))
+
+proof:
+  [1] assume -> member(x, A)
+  [2] union_intro_left([1]) -> member(x, union(A, B))
+  [3] subset_intro(x, [1], [2]) -> subset(A, union(A, B))

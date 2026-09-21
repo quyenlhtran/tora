@@ -1,0 +1,10 @@
+// A proof that A intersect B is a subset of A
+sets: A, B
+elements: x
+
+goal: subset(intersect(A, B), A)
+
+proof:
+  [1] assume -> member(x, intersect(A, B))
+  [2] intersect_elim([1]) -> member(x, A), member(x, B)
+  [3] subset_intro(x, [1], [2]) -> subset(intersect(A, B), A)
