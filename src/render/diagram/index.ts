@@ -1,0 +1,1 @@
+export { ProofDiagram } from './ProofDiagram'
