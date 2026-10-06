@@ -1,0 +1,4 @@
+// EXPECT: ERROR on line 3 — subset call needs a closing parenthesis
+sets: A, B
+goal: subset(A, B
+proof:

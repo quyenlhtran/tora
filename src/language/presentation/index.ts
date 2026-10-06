@@ -1,1 +1,2 @@
-export { astForDisplay, formatExpression } from './format'
+export { astForDisplay, formatExpression, formatMathExpression } from './format'
+export { formatLatexExpression } from './latex'

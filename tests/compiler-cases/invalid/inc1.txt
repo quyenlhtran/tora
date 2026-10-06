@@ -1,0 +1,5 @@
+// EXPECT: ERROR on line 2 — missing colon after sets
+sets A, B
+elements: x
+goal: subset(A, B)
+proof:

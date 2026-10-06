@@ -1,0 +1,8 @@
+sets: A, B, U
+
+goal: equal(complement(union(A, B), U), intersect(complement(A, U), complement(B, U)))
+
+proof:
+  [1] de_morgan_forward -> subset(complement(union(A, B), U), intersect(complement(A, U), complement(B, U)))
+  [2] de_morgan_reverse -> subset(intersect(complement(A, U), complement(B, U)), complement(union(A, B), U))
+  [3] extensionality([1], [2]) -> equal(complement(union(A, B), U), intersect(complement(A, U), complement(B, U)))

@@ -1,0 +1,12 @@
+sets: A, B, C
+
+hypotheses:
+  subset(A, B)
+  subset(B, C)
+
+goal: subset(A, C)
+
+proof:
+  [1] given(subset(A, B)) => subset(A, B)
+  [2] given(subset(B, C)) => subset(B, C)
+  [3] transitivity([1], [2]) => subset(A, C)

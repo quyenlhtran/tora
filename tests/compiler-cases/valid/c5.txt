@@ -1,0 +1,10 @@
+// EXPECT: SUCCESS
+sets: A, B
+elements: x
+
+goal: subset(intersect(A, B), A)
+
+proof:
+  [1] assume -> member(x, intersect(A, B))
+  [2] eliminate_left([1]) -> member(x, A)
+  [3] def_subset(x, [1], [2]) -> subset(intersect(A, B), A)

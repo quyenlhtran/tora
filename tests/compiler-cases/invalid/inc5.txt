@@ -1,0 +1,6 @@
+// EXPECT: ERROR on line 6 — missing -> between rule and conclusion
+sets: A
+elements: x
+goal: member(x, A)
+proof:
+  [1] assume member(x, A)

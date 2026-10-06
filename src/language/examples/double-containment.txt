@@ -1,0 +1,8 @@
+sets: A, B
+
+goal: equal(A, B)
+
+proof:
+  [1] assume_left -> subset(A, B)
+  [2] assume_right -> subset(B, A)
+  [3] double_containment([1], [2]) -> equal(A, B)

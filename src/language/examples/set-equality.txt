@@ -1,0 +1,9 @@
+sets: A, B
+elements: x
+
+goal: equal(intersect(A, B), intersect(B, A))
+
+proof:
+  [1] commutativity -> subset(intersect(A, B), intersect(B, A))
+  [2] commutativity -> subset(intersect(B, A), intersect(A, B))
+  [3] extensionality([1], [2]) -> equal(intersect(A, B), intersect(B, A))

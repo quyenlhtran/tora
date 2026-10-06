@@ -1,0 +1,4 @@
+// EXPECT: ERROR on line 4 — missing colon after proof
+sets: A
+goal: subset(A, A)
+proof

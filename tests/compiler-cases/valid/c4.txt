@@ -1,0 +1,11 @@
+// EXPECT: SUCCESS
+// Comments and blank lines should be accepted.
+
+sets: A
+elements: x
+
+goal: member(x, A)
+
+proof:
+  // A proof step can follow a comment.
+  [1] assume -> member(x, A)

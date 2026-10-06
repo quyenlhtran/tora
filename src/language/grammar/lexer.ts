@@ -49,10 +49,10 @@ export function tokenize(source: string): Token[] {
       tokens.push({ kind: 'newline', lexeme: '\n', start, end: index, line: startLine, column: startColumn })
       continue
     }
-    if (char === '-' && source[index + 1] === '>') {
+    if ((char === '-' || char === '=') && source[index + 1] === '>') {
       advance()
       advance()
-      tokens.push({ kind: 'arrow', lexeme: '->', start, end: index, line: startLine, column: startColumn })
+      tokens.push({ kind: 'arrow', lexeme: source.slice(start, index), start, end: index, line: startLine, column: startColumn })
       continue
     }
     if (punctuation[char]) {
@@ -71,7 +71,15 @@ export function tokenize(source: string): Token[] {
       continue
     }
 
-    throw new ToraSyntaxError({ message: `Unexpected character "${char}".`, line, column, length: 1 })
+    throw new ToraSyntaxError({
+      kind: 'Lexical error',
+      code: 'E001',
+      message: `Unexpected character "${char}".`,
+      hint: 'Remove the character or replace it with a valid name, number, punctuation mark, `->`, or `=>`.',
+      line,
+      column,
+      length: 1,
+    })
   }
 
   tokens.push({ kind: 'eof', lexeme: '', start: index, end: index, line, column })

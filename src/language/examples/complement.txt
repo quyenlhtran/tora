@@ -1,0 +1,8 @@
+sets: A, U
+
+goal: equal(union(A, complement(A, U)), U)
+
+proof:
+  [1] complement_union -> subset(union(A, complement(A, U)), U)
+  [2] excluded_middle -> subset(U, union(A, complement(A, U)))
+  [3] extensionality([1], [2]) -> equal(union(A, complement(A, U)), U)

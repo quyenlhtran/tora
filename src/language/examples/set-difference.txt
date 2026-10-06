@@ -1,0 +1,9 @@
+sets: A, B
+elements: x
+
+goal: subset(difference(A, B), A)
+
+proof:
+  [1] assume -> member(x, difference(A, B))
+  [2] difference_elim([1]) -> member(x, A), not_member(x, B)
+  [3] def_subset(x, [1], [2]) -> subset(difference(A, B), A)

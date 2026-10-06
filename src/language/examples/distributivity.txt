@@ -1,0 +1,8 @@
+sets: A, B, C
+
+goal: equal(intersect(A, union(B, C)), union(intersect(A, B), intersect(A, C)))
+
+proof:
+  [1] distribute_left -> subset(intersect(A, union(B, C)), union(intersect(A, B), intersect(A, C)))
+  [2] distribute_right -> subset(union(intersect(A, B), intersect(A, C)), intersect(A, union(B, C)))
+  [3] extensionality([1], [2]) -> equal(intersect(A, union(B, C)), union(intersect(A, B), intersect(A, C)))

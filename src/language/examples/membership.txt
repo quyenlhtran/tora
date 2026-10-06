@@ -1,0 +1,10 @@
+sets: A
+elements: x
+
+hypotheses:
+  member(x, A)
+
+goal: member(x, A)
+
+proof:
+  [1] given(member(x, A)) => member(x, A)

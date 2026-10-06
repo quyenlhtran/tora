@@ -5,6 +5,8 @@ import type { SourceSpan } from '../shared/source'
 export interface ProofStepNode {
   kind: 'ProofStep'
   id: number
+  /** The explicit rule label written by the user, such as `intersect_elim`. */
+  justification: string
   rule: ExpressionNode
   conclusions: ExpressionNode[]
   dependencies: number[]

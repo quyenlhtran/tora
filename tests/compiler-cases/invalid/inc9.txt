@@ -1,0 +1,6 @@
+// EXPECT: ERROR on line 6 — a number is required inside []
+sets: A
+elements: x
+goal: member(x, A)
+proof:
+  [] assume -> member(x, A)

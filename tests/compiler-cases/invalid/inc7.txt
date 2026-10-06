@@ -1,0 +1,7 @@
+// EXPECT: ERROR — step 1 cannot refer to the later step 2
+sets: A
+elements: x
+goal: member(x, A)
+proof:
+  [1] use([2]) -> member(x, A)
+  [2] assume -> member(x, A)

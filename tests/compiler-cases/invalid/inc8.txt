@@ -1,0 +1,7 @@
+// EXPECT: ERROR — step number 1 is used twice
+sets: A
+elements: x
+goal: member(x, A)
+proof:
+  [1] assume -> member(x, A)
+  [1] use([1]) -> member(x, A)
