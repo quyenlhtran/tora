@@ -3,6 +3,7 @@ import type { ProgramNode, ProofStepNode } from '../../language'
 import { proofLeadForRule } from '../../math'
 import { InteractiveExpression } from './InteractiveExpression'
 import { ProofReason } from './ProofReason'
+import { ProofStepControls } from './ProofStepControls'
 
 interface NaturalProofProps {
   ast: ProgramNode
@@ -71,5 +72,6 @@ export function NaturalProof({ ast, activeStepId, selectedStepId, hoveredObject,
       onHoverObject={onHoverObject}
       onActivateObject={onActivateObject}
     />
+    <ProofStepControls stepIds={ast.steps.map((step) => step.id)} selectedStepId={selectedStepId} onSelectStep={onSelectStep} location="proof" />
   </div>
 }

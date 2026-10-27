@@ -2,6 +2,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useId,
   type ReactNode,
   type CSSProperties,
   type ChangeEvent as ReactChangeEvent,
@@ -26,6 +27,25 @@ type InteractivePane = 'proof' | 'diagram'
 type DockDirection = 'horizontal' | 'vertical'
 type DockPreview = { target: InteractivePane; direction: DockDirection; before: boolean }
 
+const proofNavigation: { label: string; items: ExampleName[] }[] = [
+  { label: 'Set operations', items: [
+    'Intersection subset',
+    'Union definition',
+    'Set difference',
+    'Complement',
+  ] },
+  { label: 'Relations', items: [
+    'Subset chain',
+    'Double containment',
+    'Set equality',
+    'Membership',
+  ] },
+  { label: 'Set laws', items: [
+    'Distributivity',
+    "De Morgan's law",
+  ] },
+]
+
 const DIVIDER_SIZE = 7
 const MIN_SIDEBAR_WIDTH = 38
 const MAX_SIDEBAR_WIDTH = 600
@@ -33,6 +53,74 @@ const MIN_EDITOR_WIDTH = 0
 const MIN_OUTPUT_WIDTH = 0
 const MIN_VERTICAL_PANE_HEIGHT = 0
 const EDGE_SNAP_DISTANCE = 36
+
+function OpenInNewIcon() {
+  return <svg className="pane-action-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+    <path d="M11.5 3.5h5v5M16.5 3.5l-8 8" />
+    <path d="M15 11.5v3.25A1.75 1.75 0 0 1 13.25 16.5h-8A1.75 1.75 0 0 1 3.5 14.75v-8A1.75 1.75 0 0 1 5.25 5H8.5" />
+  </svg>
+}
+
+function MaximizeIcon({ restored }: { restored: boolean }) {
+  return <svg className="pane-action-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+    {restored
+      ? <><rect x="3.5" y="6.5" width="10" height="10" rx="1.25" /><path d="M6.5 6.5v-2A1.5 1.5 0 0 1 8 3h6.5A1.5 1.5 0 0 1 16 4.5V11a1.5 1.5 0 0 1-1.5 1.5h-1" /></>
+      : <path d="M3.5 8V3.5H8M12 3.5h4.5V8M16.5 12v4.5H12M8 16.5H3.5V12" />}
+  </svg>
+}
+
+export function ProofThumbnail({ name }: { name: ExampleName }) {
+  const id = useId().replace(/:/g, '')
+  const frame = <rect className="thumb-frame" x="1" y="1" width="58" height="44" rx="4" />
+  const twoSets = <>
+    <circle className="thumb-set thumb-set-a" cx="24" cy="23" r="14" />
+    <circle className="thumb-set thumb-set-b" cx="38" cy="23" r="14" />
+    <circle className="thumb-outline thumb-outline-a" cx="24" cy="23" r="14" />
+    <circle className="thumb-outline thumb-outline-b" cx="38" cy="23" r="14" />
+  </>
+
+  let picture: ReactNode
+  switch (name) {
+    case 'Intersection subset':
+      picture = <>{twoSets}<circle className="thumb-focus" cx="38" cy="23" r="14" clipPath={`url(#${id}-left)`} /></>
+      break
+    case 'Union definition':
+      picture = <>{twoSets}<circle className="thumb-union" cx="24" cy="23" r="13" /><circle className="thumb-union" cx="38" cy="23" r="13" /></>
+      break
+    case 'Set difference':
+      picture = <>{twoSets}<rect className="thumb-focus" x="5" y="5" width="50" height="36" mask={`url(#${id}-difference)`} /></>
+      break
+    case 'Complement':
+      picture = <><rect className="thumb-complement" x="6" y="5" width="48" height="36" rx="3" /><circle className="thumb-hole" cx="30" cy="23" r="12" /><circle className="thumb-outline thumb-outline-a" cx="30" cy="23" r="12" /></>
+      break
+    case 'Subset chain':
+      picture = <><circle className="thumb-set thumb-set-c" cx="30" cy="23" r="18" /><circle className="thumb-outline thumb-outline-c" cx="30" cy="23" r="18" /><circle className="thumb-set thumb-set-b" cx="28" cy="24" r="12" /><circle className="thumb-outline thumb-outline-b" cx="28" cy="24" r="12" /><circle className="thumb-focus" cx="26" cy="25" r="6" /><circle className="thumb-outline thumb-outline-a" cx="26" cy="25" r="6" /></>
+      break
+    case 'Double containment':
+      picture = <><circle className="thumb-set thumb-set-a" cx="30" cy="23" r="14" /><circle className="thumb-outline thumb-outline-a" cx="30" cy="23" r="14" /><circle className="thumb-outline thumb-outline-b thumb-dashed" cx="30" cy="23" r="11" /></>
+      break
+    case 'Set equality':
+      picture = <><circle className="thumb-equal" cx="30" cy="23" r="14" /><circle className="thumb-outline thumb-outline-a" cx="30" cy="23" r="14" /><circle className="thumb-outline thumb-outline-b" cx="30" cy="23" r="11" /></>
+      break
+    case 'Membership':
+      picture = <><circle className="thumb-set thumb-set-a" cx="30" cy="23" r="16" /><circle className="thumb-outline thumb-outline-a" cx="30" cy="23" r="16" /><circle className="thumb-point" cx="27" cy="24" r="3.5" /></>
+      break
+    case 'Distributivity':
+      picture = <><circle className="thumb-set thumb-set-a" cx="22" cy="18" r="12" /><circle className="thumb-set thumb-set-b" cx="38" cy="18" r="12" /><circle className="thumb-set thumb-set-c" cx="30" cy="31" r="12" /><circle className="thumb-outline thumb-outline-a" cx="22" cy="18" r="12" /><circle className="thumb-outline thumb-outline-b" cx="38" cy="18" r="12" /><circle className="thumb-outline thumb-outline-c" cx="30" cy="31" r="12" /><circle className="thumb-focus" cx="30" cy="23" r="5" /></>
+      break
+    case "De Morgan's law":
+      picture = <><rect className="thumb-complement" x="6" y="5" width="48" height="36" rx="3" /><circle className="thumb-hole" cx="24" cy="22" r="11" /><circle className="thumb-hole" cx="37" cy="22" r="11" /><circle className="thumb-outline thumb-outline-a" cx="24" cy="22" r="11" /><circle className="thumb-outline thumb-outline-b" cx="37" cy="22" r="11" /></>
+      break
+  }
+
+  return <svg className="proof-thumbnail" viewBox="0 0 60 46" aria-hidden="true" focusable="false">
+    <defs>
+      <clipPath id={`${id}-left`}><circle cx="24" cy="23" r="14" /></clipPath>
+      <mask id={`${id}-difference`}><rect width="60" height="46" fill="black" /><circle cx="24" cy="23" r="14" fill="white" /><circle cx="38" cy="23" r="14" fill="black" /></mask>
+    </defs>
+    {frame}{picture}
+  </svg>
+}
 
 const clamp = (value: number, minimum: number, maximum: number) => Math.max(minimum, Math.min(maximum, value))
 
@@ -388,17 +476,27 @@ export default function App({ initialExample = 'Intersection subset' }: { initia
           </nav>
           {sidebarTab === 'examples' ? (
             <div className="example-list">
-              <h2>Proofs</h2>
-              <button className="new-proof" onClick={openBlankEditor}>+ New proof</button>
-              {(Object.keys(examples) as ExampleName[]).map((name) => (
-                <button
-                  key={name}
-                  className={selectedExample === name ? 'selected' : ''}
-                  onClick={() => loadExample(name)}
-                >
-                  <span>{name}</span>
+              <header className="proof-list-header">
+                <div><h2>Proofs</h2><span>{Object.keys(examples).length} examples</span></div>
+                <button className="new-proof" onClick={openBlankEditor}>
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
+                  <span>New proof</span>
                 </button>
-              ))}
+              </header>
+              <div className="proof-groups">
+                {proofNavigation.map((group) => <section className="proof-group" key={group.label}>
+                  <h3>{group.label}</h3>
+                  {group.items.map((name) => <button
+                    key={name}
+                    className={`proof-item ${selectedExample === name ? 'selected' : ''}`}
+                    aria-current={selectedExample === name ? 'page' : undefined}
+                    onClick={() => loadExample(name)}
+                  >
+                    <ProofThumbnail name={name} />
+                    <span className="proof-name">{name}</span>
+                  </button>)}
+                </section>)}
+              </div>
             </div>
           ) : sidebarTab === 'blank' ? (
             <div className="blank-editor-panel">
@@ -481,7 +579,7 @@ proof:
             <span className="tab-label">
               <span>Source{hasUnsavedChanges && <span className="unsaved-marker" aria-label="Unsaved changes"> •</span>}</span>
               <span className="pane-controls">
-                <button className="tab-maximize" aria-label="Maximize proof editor" title="Maximize or restore editor" onClick={() => toggleMaximize('editor')}>{maximizedPane === 'editor' ? '↙' : '↗'}</button>
+                <button className="tab-maximize" aria-label="Maximize proof editor" title="Maximize or restore editor" onClick={() => toggleMaximize('editor')}><MaximizeIcon restored={maximizedPane === 'editor'} /></button>
                 <button className="tab-close" aria-label="Close proof editor" title="Close proof editor" onClick={() => closePane('editor')}>×</button>
               </span>
             </span>
@@ -552,8 +650,8 @@ proof:
               <span className="tab-label">
                 <span>Interactive Proof</span>
                 <span className="pane-controls">
-                  <a className="tab-new-window" href={window.location.href} target="_blank" rel="noreferrer" aria-label="Open proof in a new tab" title="Open in new tab">↗</a>
-                  <button className="tab-maximize" aria-label="Maximize proof" title="Maximize or restore proof" onClick={() => toggleMaximize('proof')}>{maximizedPane === 'proof' ? '↙' : '↗'}</button>
+                  <a className="tab-new-window" href={window.location.href} target="_blank" rel="noreferrer" aria-label="Open proof in a new tab" title="Open in new tab"><OpenInNewIcon /></a>
+                  <button className="tab-maximize" aria-label="Maximize proof" title="Maximize or restore proof" onClick={() => toggleMaximize('proof')}><MaximizeIcon restored={maximizedPane === 'proof'} /></button>
                   <button className="tab-close" aria-label="Close proof" title="Close proof" onClick={() => closePane('proof')}>×</button>
                 </span>
               </span>
@@ -598,15 +696,15 @@ proof:
               <span className="tab-label">
                 <span>Diagram</span>
                 <span className="pane-controls">
-                  <a className="tab-new-window" href={window.location.href} target="_blank" rel="noreferrer" aria-label="Open diagram in a new tab" title="Open in new tab">↗</a>
-                  <button className="tab-maximize" aria-label="Maximize diagram" title="Maximize or restore diagram" onClick={() => toggleMaximize('diagram')}>{maximizedPane === 'diagram' ? '↙' : '↗'}</button>
+                  <a className="tab-new-window" href={window.location.href} target="_blank" rel="noreferrer" aria-label="Open diagram in a new tab" title="Open in new tab"><OpenInNewIcon /></a>
+                  <button className="tab-maximize" aria-label="Maximize diagram" title="Maximize or restore diagram" onClick={() => toggleMaximize('diagram')}><MaximizeIcon restored={maximizedPane === 'diagram'} /></button>
                   <button className="tab-close" aria-label="Close diagram" title="Close diagram" onClick={() => closePane('diagram')}>×</button>
                 </span>
               </span>
             </nav>
             <div className="output-content diagram-document-body">
               {result?.ok && !sourceChanged
-                ? <ProofDiagram ast={result.ast} activeStepId={activeStepId} hoveredObject={focusedObject} onHoverObject={setHoveredObject} onActivateObject={activateObject} />
+                ? <ProofDiagram ast={result.ast} activeStepId={activeStepId} selectedStepId={selectedStepId} hoveredObject={focusedObject} onHoverObject={setHoveredObject} onActivateObject={activateObject} onSelectStep={setSelectedStepId} />
                 : <div className="diagram-empty"><strong>No diagram yet</strong><span>Compile the proof to visualize it.</span></div>}
             </div>
           </section>}
@@ -629,7 +727,7 @@ proof:
               <span className="tab-label inspection-tab-label">
                 <span className="inspection-switch"><span className="structure-label">Parsed structure</span></span>
                 <span className="pane-controls">
-                  <button className="tab-maximize" aria-label="Maximize proof inspection" title="Maximize or restore proof inspection" onClick={() => toggleMaximize('structure')}>{maximizedPane === 'structure' ? '↙' : '↗'}</button>
+                  <button className="tab-maximize" aria-label="Maximize proof inspection" title="Maximize or restore proof inspection" onClick={() => toggleMaximize('structure')}><MaximizeIcon restored={maximizedPane === 'structure'} /></button>
                   <button className="tab-close" aria-label="Close proof inspection" title="Close proof inspection" onClick={() => closePane('structure')}>×</button>
                 </span>
               </span>

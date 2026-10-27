@@ -12,6 +12,7 @@ TORA is a browser-based language workbench for writing structured elementary set
 - Blank lines and `//` line comments
 - Syntax checking with line-and-column error messages
 - Parsed-proof and syntax-tree views
+- Step-aware set diagrams with Previous/Next proof navigation
 - Opening and saving plain-text proof files
 - Example programs for intersection and union proofs
 

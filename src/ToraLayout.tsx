@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import Workbench from './App'
+import Workbench, { ProofThumbnail } from './App'
 import { examples, type ExampleName } from './language'
 import './workbench.css'
 
@@ -27,17 +27,17 @@ const modeHref: Record<Mode, string> = {
   syntax: '#guide/syntax',
 }
 
-const exampleMeta: Record<ExampleName, { category: string; symbol: string }> = {
-  'Intersection subset': { category: 'Sets', symbol: '∩' },
-  'Union definition': { category: 'Sets', symbol: '∪' },
-  'Set difference': { category: 'Sets', symbol: '∖' },
-  'Double containment': { category: 'Relations', symbol: '⊆' },
-  'Set equality': { category: 'Relations', symbol: '=' },
-  Distributivity: { category: 'Laws', symbol: '∩' },
-  "De Morgan's law": { category: 'Laws', symbol: '¬' },
-  'Subset chain': { category: 'Relations', symbol: '⊆' },
-  Membership: { category: 'Elements', symbol: '∈' },
-  Complement: { category: 'Sets', symbol: 'A̅' },
+const exampleMeta: Record<ExampleName, { category: string }> = {
+  'Intersection subset': { category: 'Sets' },
+  'Union definition': { category: 'Sets' },
+  'Set difference': { category: 'Sets' },
+  'Double containment': { category: 'Relations' },
+  'Set equality': { category: 'Relations' },
+  Distributivity: { category: 'Laws' },
+  "De Morgan's law": { category: 'Laws' },
+  'Subset chain': { category: 'Relations' },
+  Membership: { category: 'Elements' },
+  Complement: { category: 'Sets' },
 }
 
 const exampleFromHash = (): ExampleName | null => {
@@ -136,15 +136,8 @@ function HomePage({ onNavigate, openBlank }: { onNavigate: (mode: Mode) => void;
   )
 }
 
-function ExampleVisual({ index, symbol }: { index: number; symbol: string }) {
-  const offset = 8 + (index % 3) * 8
-  return (
-    <svg className="example-visual" viewBox="0 0 240 130" aria-hidden="true">
-      <circle cx={92 - offset / 2} cy="62" r="42" /><circle cx={140 + offset / 2} cy="62" r="42" />
-      {index % 2 === 0 && <path d="M116 25a42 42 0 0 0 0 74a42 42 0 0 0 0-74Z" />}
-      <text x="120" y="119" textAnchor="middle">{symbol}</text>
-    </svg>
-  )
+function ExampleVisual({ name }: { name: ExampleName }) {
+  return <div className="example-visual" aria-hidden="true"><ProofThumbnail name={name} /></div>
 }
 
 function ExamplesPage({ openExample }: { openExample: (name: ExampleName) => void }) {
@@ -152,9 +145,9 @@ function ExamplesPage({ openExample }: { openExample: (name: ExampleName) => voi
     <main className="site-page standard-page">
       <header className="page-heading"><h1>Examples</h1></header>
       <div className="example-gallery">
-        {(Object.keys(examples) as ExampleName[]).map((name, index) => (
+        {(Object.keys(examples) as ExampleName[]).map((name) => (
           <button className="example-item" key={name} onClick={() => openExample(name)}>
-            <ExampleVisual index={index} symbol={exampleMeta[name].symbol} /><span className="example-meta">{exampleMeta[name].category}</span><strong>{name}</strong>
+            <ExampleVisual name={name} /><span className="example-meta">{exampleMeta[name].category}</span><strong>{name}</strong>
           </button>
         ))}
       </div>
