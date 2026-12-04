@@ -2,6 +2,8 @@
 
 TORA is a browser-based language workbench for writing structured elementary set-theory proofs.
 
+It was developed for CSC 498 (Senior Project) at DePauw University.
+
 ## Current support
 
 - Set and element declarations, including multiple declaration lines
