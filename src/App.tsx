@@ -31,6 +31,7 @@ const proofNavigation: { label: string; items: ExampleName[] }[] = [
   { label: 'Set operations', items: [
     'Intersection subset',
     'Union definition',
+    'Four-set union',
     'Set difference',
     'Complement',
   ] },
@@ -39,6 +40,7 @@ const proofNavigation: { label: string; items: ExampleName[] }[] = [
     'Double containment',
     'Set equality',
     'Membership',
+    'Eight-set membership',
   ] },
   { label: 'Set laws', items: [
     'Distributivity',
@@ -87,6 +89,17 @@ export function ProofThumbnail({ name }: { name: ExampleName }) {
     case 'Union definition':
       picture = <>{twoSets}<circle className="thumb-union" cx="24" cy="23" r="13" /><circle className="thumb-union" cx="38" cy="23" r="13" /></>
       break
+    case 'Four-set union':
+      picture = ['a', 'b', 'c', 'd'].map((color, index) => {
+        const cx = [27, 28, 32, 33][index]
+        const cy = index === 0 || index === 3 ? 20 : 25
+        const angle = [-34, 39, -39, 34][index]
+        return <g key={color} transform={`rotate(${angle} ${cx} ${cy})`}>
+          <ellipse className={`thumb-set thumb-set-${color}`} cx={cx} cy={cy} rx="17" ry="7" />
+          <ellipse className={`thumb-outline thumb-outline-${color}`} cx={cx} cy={cy} rx="17" ry="7" />
+        </g>
+      })
+      break
     case 'Set difference':
       picture = <>{twoSets}<rect className="thumb-focus" x="5" y="5" width="50" height="36" mask={`url(#${id}-difference)`} /></>
       break
@@ -104,6 +117,17 @@ export function ProofThumbnail({ name }: { name: ExampleName }) {
       break
     case 'Membership':
       picture = <><circle className="thumb-set thumb-set-a" cx="30" cy="23" r="16" /><circle className="thumb-outline thumb-outline-a" cx="30" cy="23" r="16" /><circle className="thumb-point" cx="27" cy="24" r="3.5" /></>
+      break
+    case 'Eight-set membership':
+      picture = <>
+        <path className="thumb-outline thumb-outline-a" d="M17 12h21M17 23h21M17 34h21m-21 0 21-11" />
+        <path className="thumb-outline thumb-outline-c thumb-dashed" d="M17 34 38 12" />
+        {[12, 23, 34].map((y) => <g key={y}>
+          <circle className="thumb-point" cx="15" cy={y} r="3" />
+          <rect className="thumb-set thumb-set-a" x="38" y={y - 3} width="12" height="6" rx="2" />
+          <rect className="thumb-outline thumb-outline-a" x="38" y={y - 3} width="12" height="6" rx="2" />
+        </g>)}
+      </>
       break
     case 'Distributivity':
       picture = <><circle className="thumb-set thumb-set-a" cx="22" cy="18" r="12" /><circle className="thumb-set thumb-set-b" cx="38" cy="18" r="12" /><circle className="thumb-set thumb-set-c" cx="30" cy="31" r="12" /><circle className="thumb-outline thumb-outline-a" cx="22" cy="18" r="12" /><circle className="thumb-outline thumb-outline-b" cx="38" cy="18" r="12" /><circle className="thumb-outline thumb-outline-c" cx="30" cy="31" r="12" /><circle className="thumb-focus" cx="30" cy="23" r="5" /></>
@@ -137,9 +161,11 @@ hypotheses  ::= "hypotheses" ":" NEWLINE expression+
 goal        ::= "goal" ":" expression NEWLINE
 proof       ::= "proof" ":" NEWLINE step*
 step        ::= "[" number "]" expression ("->" | "=>") expressions NEWLINE
-expression  ::= name
+expression  ::= primary (membership primary)?
+primary     ::= name
               | name "(" expressions? ")"
-              | "[" number "]"`
+              | "[" number "]"
+membership  ::= "∈" | "∉" | "\\in" | "\\notin"`
 
 export default function App({ initialExample = 'Intersection subset' }: { initialExample?: ExampleName | null; navigation?: ReactNode; logo?: ReactNode }) {
   const initialSource = initialExample ? examples[initialExample] : ''

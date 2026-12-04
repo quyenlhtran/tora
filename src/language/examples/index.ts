@@ -1,5 +1,7 @@
 import intersectionExample from './intersection-subset.txt?raw'
 import unionExample from './union-introduction.txt?raw'
+import fourSetUnionExample from './four-set-union.txt?raw'
+import eightSetMembershipExample from './eight-set-membership.txt?raw'
 import setDifferenceExample from './set-difference.txt?raw'
 import doubleContainmentExample from './double-containment.txt?raw'
 import setEqualityExample from './set-equality.txt?raw'
@@ -14,6 +16,8 @@ export { intersectionExample, unionExample }
 export const examples = {
   'Intersection subset': intersectionExample,
   'Union definition': unionExample,
+  'Four-set union': fourSetUnionExample,
+  'Eight-set membership': eightSetMembershipExample,
   'Set difference': setDifferenceExample,
   'Double containment': doubleContainmentExample,
   'Set equality': setEqualityExample,
@@ -29,6 +33,8 @@ export type ExampleName = keyof typeof examples
 export const exampleFileNames: Record<ExampleName, string> = {
   'Intersection subset': 'intersection-subset.txt',
   'Union definition': 'union-introduction.txt',
+  'Four-set union': 'four-set-union.txt',
+  'Eight-set membership': 'eight-set-membership.txt',
   'Set difference': 'set-difference.txt',
   'Double containment': 'double-containment.txt',
   'Set equality': 'set-equality.txt',

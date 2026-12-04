@@ -3,6 +3,22 @@ import { intersectionExample } from '../src/language/examples'
 import { parseTora } from '../src/language/grammar/parser'
 
 describe('parseTora', () => {
+  it.each([
+    ['∈', 'member'],
+    ['∉', 'not_member'],
+    ['\\in', 'member'],
+    ['\\notin', 'not_member'],
+  ])('parses %s with an arbitrary element and a nested set expression', (operator, callee) => {
+    const result = parseTora(`sets: A, B\nelements: item_2\ngoal: item_2 ${operator} union(A, B)\nproof:`)
+    expect(result).toMatchObject({
+      ok: true,
+      ast: { goal: { expression: { kind: 'Call', callee, arguments: [
+        { kind: 'Identifier', name: 'item_2' },
+        { kind: 'Call', callee: 'union' },
+      ] } } },
+    })
+  })
+
   it('parses the line-oriented example into a structured AST', () => {
     const result = parseTora(intersectionExample)
     expect(result.ok).toBe(true)

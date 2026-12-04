@@ -1,9 +1,107 @@
 import { describe, expect, it } from 'vitest'
-import { deriveDiagramStepFocus, layoutSetCircles, layoutSubsetCircles, placeElement, proofSubsetEdges } from '../src/render/diagram'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { deriveDiagramStepFocus, layoutSetCircles, layoutSubsetCircles, placeElement, ProofDiagram, proofSubsetEdges } from '../src/render/diagram'
 import { adjacentProofStepId } from '../src/render/proof/ProofStepControls'
 import { examples, parseTora } from '../src/language'
 
+function renderDiagram(source: string, activeStepId: number | null) {
+  const parsed = parseTora(source)
+  if (!parsed.ok) throw new Error(parsed.diagnostic.message)
+  return renderToStaticMarkup(createElement(ProofDiagram, {
+    ast: parsed.ast,
+    activeStepId,
+    selectedStepId: activeStepId,
+    hoveredObject: null,
+    onHoverObject: () => {},
+    onActivateObject: () => {},
+    onSelectStep: () => {},
+  }))
+}
+
 describe('set diagram layout', () => {
+  it('renders every declared set and element in a large membership graph', () => {
+    const sets = Array.from({ length: 12 }, (_, index) => `S${index + 1}`)
+    const elements = Array.from({ length: 15 }, (_, index) => `item_${index + 1}`)
+    const source = `sets: ${sets.join(', ')}
+elements: ${elements.join(', ')}
+hypotheses:
+  item_15 ∈ S12
+  item_15 ∉ S1
+goal: item_15 ∈ union(S11, S12)
+proof:
+  [1] given(item_15 ∈ S12) => item_15 ∈ S12
+  [2] def_union([1]) => item_15 ∈ union(S11, S12)`
+    const first = renderDiagram(source, 1)
+    const second = renderDiagram(source, 2)
+
+    expect(first.match(/data-membership-node="element"/g)).toHaveLength(15)
+    expect(first.match(/data-membership-node="set"/g)).toHaveLength(12)
+    expect(first.match(/data-membership=/g)).toHaveLength(2)
+    expect(first).toContain('aria-label="item_15 ∈ S12"')
+    expect(first).toContain('aria-label="item_15 ∉ S1"')
+    expect(second.match(/data-membership-node="set"/g)).toHaveLength(13)
+    expect(second.match(/data-membership="member"/g)).toHaveLength(2)
+  })
+
+  it('keeps every element visible when the Venn region is too crowded for markers', () => {
+    const elements = Array.from({ length: 24 }, (_, index) => `item_${index + 1}`)
+    const facts = elements.map((name) => `${name} ∈ intersect(intersect(A, B), intersect(C, D))`)
+    const diagram = renderDiagram(`sets: A, B, C, D
+elements: ${elements.join(', ')}
+hypotheses:
+${facts.join('\n')}
+goal: item_1 ∈ A
+proof:`, null)
+    expect(diagram.match(/data-membership-node="element"/g)).toHaveLength(24)
+    expect(diagram.match(/data-membership="member"/g)).toHaveLength(24)
+  })
+
+  it('can place a named element in each of the 16 regions of a four-set diagram', () => {
+    const names = ['A', 'B', 'C', 'D']
+    const { circles, width, height } = layoutSetCircles(names)
+    for (let region = 0; region < 16; region++) {
+      const memberships = names.map((name, index) => region & (1 << index)
+        ? `item_2 ∈ ${name}`
+        : `item_2 ∉ ${name}`)
+      const result = parseTora(`sets: A, B, C, D\nelements: item_2\nhypotheses:\n${memberships.join('\n')}\ngoal: item_2 ∈ A\nproof:`)
+      if (!result.ok) throw new Error(result.diagnostic.message)
+      const point = placeElement(result.ast, null, 'item_2', circles, new Set(), width, height)
+      circles.forEach(({ cx, cy, r, ellipse }, index) => {
+        if (!ellipse) throw new Error('Expected a four-set ellipse')
+        const angle = ellipse.angle * Math.PI / 180
+        const dx = point.x - cx
+        const dy = point.y - cy
+        const u = (dx * Math.cos(angle) + dy * Math.sin(angle)) / r
+        const v = (dy * Math.cos(angle) - dx * Math.sin(angle)) / ellipse.ry
+        expect(u * u + v * v < 1).toBe(Boolean(region & (1 << index)))
+      })
+    }
+  })
+
+  it('separates element markers that have the same membership', () => {
+    const result = parseTora('sets: A\nelements: x, y, z\nhypotheses:\nx ∈ A\ny ∈ A\nz ∈ A\ngoal: x ∈ A\nproof:')
+    if (!result.ok) throw new Error(result.diagnostic.message)
+    const { circles, width, height } = layoutSetCircles(['A'])
+    const points: { x: number; y: number }[] = []
+    for (const name of ['x', 'y', 'z']) {
+      const point = placeElement(result.ast, null, name, circles, new Set(), width, height, points)
+      expect(Math.hypot(point.x - circles[0].cx, point.y - circles[0].cy)).toBeLessThan(circles[0].r)
+      for (const other of points) {
+        expect(Math.hypot(point.x - other.x, point.y - other.y)).toBeGreaterThan(20)
+      }
+      points.push(point)
+    }
+  })
+
+  it('renders all four sets in the bundled union example', () => {
+    const diagram = renderDiagram(examples['Four-set union'], 4)
+
+    expect(diagram.match(/data-set="[A-D]"/g)).toEqual(
+      ['A', 'B', 'C', 'D'].map((name) => `data-set="${name}"`),
+    )
+  })
+
   it.each([
     [['A'], 1],
     [['A', 'B'], 2],

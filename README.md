@@ -20,6 +20,8 @@ It was developed for CSC 498 (Senior Project) at DePauw University.
 
 TORA currently checks program syntax and structure. It does not verify mathematical correctness.
 
+The diagram uses Venn-style shapes for up to four sets when the elements fit. For larger proofs or crowded regions, it draws a scrollable graph connecting elements to sets and set expressions. Solid lines show membership, dashed lines show nonmembership, and unspecified memberships have no connection. The graph follows the selected proof step.
+
 ## Language syntax
 
 A program contains one or more object declarations, an optional hypotheses section, exactly one goal, and a proof section. Each declaration, hypothesis, goal, and proof step must be on its own line. The proof section may be empty.
@@ -70,6 +72,8 @@ subset(intersect(A, B), union(C, D))
 ```
 
 Names such as `member`, `subset`, `intersect`, and `union` are conventions used by the examples, not reserved operations. The parser accepts any valid identifier as a call or rule name and does not currently check declarations, argument types, or argument counts.
+
+Declare any valid element identifiers with `elements:`, for example `elements: x, y, z, item_2`. Write membership as `y ∈ A` or `y \in A`, equivalent to `member(y, A)`. Write nonmembership as `z ∉ A` or `z \notin A`, equivalent to `not_member(z, A)`. The right side can be a set expression such as `union(A, B)`.
 
 ### Goals and proofs
 
@@ -129,7 +133,8 @@ goal         ::= "goal" ":" expression line-end
 proof        ::= "proof" ":" line-end (newline* step line-end)*
 step         ::= "[" number "]" expression ("->" | "=>") expressions
 expressions  ::= expression ("," expression)*
-expression   ::= identifier
+expression   ::= primary (("∈" | "∉" | "\in" | "\notin") primary)?
+primary      ::= identifier
                | identifier "(" (expressions)? ")"
                | "[" number "]"
 names        ::= identifier ("," identifier)*

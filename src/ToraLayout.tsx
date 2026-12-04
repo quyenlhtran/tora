@@ -30,6 +30,8 @@ const modeHref: Record<Mode, string> = {
 const exampleMeta: Record<ExampleName, { category: string }> = {
   'Intersection subset': { category: 'Sets' },
   'Union definition': { category: 'Sets' },
+  'Four-set union': { category: 'Sets' },
+  'Eight-set membership': { category: 'Elements' },
   'Set difference': { category: 'Sets' },
   'Double containment': { category: 'Relations' },
   'Set equality': { category: 'Relations' },
@@ -203,7 +205,7 @@ function SyntaxPage({ mode, onNavigate, openExample }: { mode: Mode; onNavigate:
     ['Goal', 'goal: subset(A, B)', 'State the target expression.'],
     ['Intersection', 'intersect(A, B)', 'Form the intersection of two sets.'],
     ['Union', 'union(A, B)', 'Form the union of two sets.'],
-    ['Membership', 'member(x, A)', 'Express membership in a set.'],
+    ['Membership', 'y ∈ A or member(y, A)', 'Use any declared element name.'],
     ['Subset', 'subset(A, B)', 'Express a subset relation.'],
     ['Definition of union', 'def_union([1])', 'Use membership in either component set to establish membership in its union.'],
     ['Definition of subset', 'def_subset(x, [1], [2])', 'Use an arbitrary-element membership argument to establish a subset relation.'],

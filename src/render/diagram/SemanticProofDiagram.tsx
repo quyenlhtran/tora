@@ -44,7 +44,32 @@ export function deriveDiagramStepFocus(ast: ProgramNode, activeStepId: number | 
   return focus
 }
 
-interface SetCircle { name: string; cx: number; cy: number; r: number }
+interface SetCircle {
+  name: string
+  cx: number
+  cy: number
+  r: number
+  ellipse?: { ry: number; angle: number; labelX: number; labelY: number }
+}
+
+function SetShape({ shape, inset = 0, ...props }: { shape: SetCircle; inset?: number; className?: string; fill?: string }) {
+  const { cx, cy, r, ellipse } = shape
+  return ellipse
+    ? <ellipse cx={cx} cy={cy} rx={r} ry={ellipse.ry} transform={`rotate(${ellipse.angle} ${cx} ${cy})`} {...props} />
+    : <circle cx={cx} cy={cy} r={Math.max(1, r - inset)} {...props} />
+}
+
+function setClearance(shape: SetCircle, x: number, y: number) {
+  const dx = x - shape.cx
+  const dy = y - shape.cy
+  if (!shape.ellipse) return shape.r - Math.hypot(dx, dy)
+  const { ry, angle } = shape.ellipse
+  const radians = angle * Math.PI / 180
+  const cos = Math.cos(radians)
+  const sin = Math.sin(radians)
+  const distance = Math.hypot((dx * cos + dy * sin) / shape.r, (-dx * sin + dy * cos) / ry)
+  return (1 - distance) * ry
+}
 
 export function layoutSetCircles(names: string[]): { circles: SetCircle[]; width: number; height: number } {
   if (names.length === 0) return { circles: [], width: 420, height: 300 }
@@ -54,6 +79,16 @@ export function layoutSetCircles(names: string[]): { circles: SetCircle[]; width
     circles: [{ name: names[0], cx: 160, cy: 112, r: 76 }, { name: names[1], cx: 260, cy: 112, r: 76 }, { name: names[2], cx: 210, cy: 180, r: 76 }],
     width: 420,
     height: 315,
+  }
+  if (names.length === 4) return {
+    circles: [
+      { name: names[0], cx: 193, cy: 109, r: 107, ellipse: { ry: 54, angle: -34, labelX: 268, labelY: 47 } },
+      { name: names[1], cx: 195, cy: 137, r: 113, ellipse: { ry: 40, angle: 39, labelX: 281, labelY: 213 } },
+      { name: names[2], cx: 225, cy: 137, r: 113, ellipse: { ry: 40, angle: -39, labelX: 128, labelY: 213 } },
+      { name: names[3], cx: 227, cy: 109, r: 107, ellipse: { ry: 54, angle: 34, labelX: 141, labelY: 47 } },
+    ],
+    width: 420,
+    height: 285,
   }
   const r = 58
   const columns = Math.ceil(Math.sqrt(names.length * 1.4))
@@ -147,7 +182,7 @@ export function layoutSubsetCircles(names: string[], edges: [string, string][]):
       name,
       cx: 202 - depth * 8,
       cy: 124 + depth * 7,
-      r: Math.max(34, 104 - depth * 29),
+      r: Math.max(17, 104 - depth * 29),
     }
   })
   const unrelated = names.filter((name) => !related.has(name)).map((name, index) => ({ name, cx: 348, cy: 76 + index * 82, r: 38 }))
@@ -188,7 +223,7 @@ function collectUniverseNames(ast: ProgramNode) {
 function maskContent(expression: ExpressionNode, maskIds: Map<string, string>, circles: Map<string, SetCircle>, width: number, height: number): ReactNode {
   if (expression.kind === 'Identifier') {
     const circle = circles.get(expression.name)
-    return circle ? <circle cx={circle.cx} cy={circle.cy} r={circle.r} fill="white" /> : null
+    return circle ? <SetShape shape={circle} fill="white" /> : null
   }
   if (expression.kind !== 'Call') return null
   const [left, right] = expression.arguments
@@ -203,11 +238,14 @@ function maskContent(expression: ExpressionNode, maskIds: Map<string, string>, c
 
 interface MembershipConstraint { region: ExpressionNode; inside: boolean }
 
-function membershipConstraints(ast: ProgramNode, stepId: number | null, elementName: string): MembershipConstraint[] {
+function expressionsThroughStep(ast: ProgramNode, stepId: number | null) {
   const foundIndex = ast.steps.findIndex((step) => step.id === stepId)
   const activeIndex = foundIndex < 0 ? 0 : foundIndex
-  const expressions = [...ast.hypotheses.map((item) => item.expression), ...ast.steps.slice(0, activeIndex + 1).flatMap((item) => item.conclusions)]
-  return expressions.flatMap((item) => {
+  return [...ast.hypotheses.map((item) => item.expression), ...ast.steps.slice(0, activeIndex + 1).flatMap((item) => item.conclusions)]
+}
+
+function membershipConstraints(ast: ProgramNode, stepId: number | null, elementName: string): MembershipConstraint[] {
+  return expressionsThroughStep(ast, stepId).flatMap((item) => {
     if (item.kind !== 'Call' || (item.callee !== 'member' && item.callee !== 'not_member')) return []
     const [element, region] = item.arguments
     if (element?.kind !== 'Identifier' || element.name !== elementName || !region) return []
@@ -219,7 +257,7 @@ function pointInRegion(expression: ExpressionNode, x: number, y: number, circles
   if (expression.kind === 'Identifier') {
     if (universeNames.has(expression.name)) return x >= 28 && x <= width - 28 && y >= 18 && y <= height - 40
     const circle = circles.get(expression.name)
-    return Boolean(circle && Math.hypot(x - circle.cx, y - circle.cy) <= circle.r - 3)
+    return Boolean(circle && setClearance(circle, x, y) >= 0)
   }
   if (expression.kind !== 'Call') return false
   const [left, right] = expression.arguments
@@ -241,13 +279,14 @@ function setNamesIn(expression: ExpressionNode, declaredSets: Set<string>, names
 }
 
 /** Find a stable interior point satisfying every membership fact known by this step. */
-export function placeElement(ast: ProgramNode, stepId: number | null, elementName: string, circles: SetCircle[], universeNames: Set<string>, width: number, height: number) {
+export function placeElement(ast: ProgramNode, stepId: number | null, elementName: string, circles: SetCircle[], universeNames: Set<string>, width: number, height: number, occupied: { x: number; y: number }[] = []) {
+  return findElementPosition(ast, stepId, elementName, circles, universeNames, width, height, occupied)
+    ?? { x: width / 2, y: height / 2 }
+}
+
+function findElementPosition(ast: ProgramNode, stepId: number | null, elementName: string, circles: SetCircle[], universeNames: Set<string>, width: number, height: number, occupied: { x: number; y: number }[]) {
   const constraints = membershipConstraints(ast, stepId, elementName)
   const circleMap = new Map(circles.map((circle) => [circle.name, circle]))
-  if (!constraints.length) {
-    const fallback = circles[0]
-    return { x: fallback?.cx ?? width / 2, y: fallback?.cy ?? height / 2 }
-  }
   const declaredSets = new Set(ast.declarations.filter((item) => item.kind === 'SetDeclaration').flatMap((item) => item.names))
   const relevantNames = new Set<string>()
   constraints.forEach(({ region }) => setNamesIn(region, declaredSets).forEach((name) => relevantNames.add(name)))
@@ -258,15 +297,16 @@ export function placeElement(ast: ProgramNode, stepId: number | null, elementNam
       const clearances = [...relevantNames].map((name) => {
         if (universeNames.has(name)) return Math.min(x - 28, width - 28 - x, y - 18, height - 40 - y)
         const circle = circleMap.get(name)
-        return circle ? Math.abs(circle.r - Math.hypot(x - circle.cx, y - circle.cy)) : 0
+        return circle ? Math.abs(setClearance(circle, x, y)) : 0
       })
       const clearance = clearances.length ? Math.min(...clearances) : 0
       const centerPenalty = Math.hypot(x - width / 2, y - (height - 22) / 2) * .015
+      if (occupied.some((point) => Math.hypot(x - point.x, y - point.y) < 22)) continue
       const score = clearance - centerPenalty
       if (score > best.score) best = { x, y, score }
     }
   }
-  return best.score === Number.NEGATIVE_INFINITY ? { x: width / 2, y: height / 2 } : { x: best.x, y: best.y }
+  return best.score === Number.NEGATIVE_INFINITY ? null : { x: best.x, y: best.y }
 }
 
 const formatObjectLabel = (identity: string) => identity.replaceAll('(', ' ').replaceAll(')', '').replaceAll(',', ', ')
@@ -297,6 +337,91 @@ interface ProofDiagramProps {
   onSelectStep: (id: number) => void
 }
 
+function MembershipGraph({ expressions, sets, elements, focused, onHoverObject, onActivateObject }: {
+  expressions: ExpressionNode[]
+  sets: string[]
+  elements: string[]
+  focused: Set<string>
+} & Pick<ProofDiagramProps, 'onHoverObject' | 'onActivateObject'>) {
+  const regions = new Map(sets.map((name) => [name, name]))
+  const memberships = new Map(elements.map((name) => [name, new Map<string, number>()]))
+  const relations = new Map<string, string>()
+  for (const expression of expressions) {
+    if (expression.kind !== 'Call') continue
+    const [left, right] = expression.arguments
+    const { callee } = expression
+    if (callee === 'subset' || callee === 'equal') {
+      relations.set(expressionIdentity(expression), formatMathExpression(expression))
+    }
+    if (callee !== 'member' && callee !== 'not_member') continue
+    if (left?.kind !== 'Identifier' || !right) continue
+    const row = memberships.get(left.name)
+    if (!row) continue
+    const region = expressionIdentity(right)
+    regions.set(region, formatMathExpression(right))
+    row.set(region, (row.get(region) ?? 0) | (callee === 'member' ? 1 : 2))
+  }
+
+  const nodeY = (index: number) => 55 + 36 * index
+  const regionY = new Map([...regions.keys()].map((name, index) => [name, nodeY(index)]))
+  const widthFor = (labels: Iterable<string>) => {
+    let width = 96
+    for (const label of labels) width = Math.max(width, 26 + label.length * 9)
+    return width
+  }
+  const left = 12
+  const elementWidth = widthFor(elements)
+  const edgeStart = left + elementWidth
+  const right = edgeStart + 120
+  const regionWidth = widthFor(regions.values())
+  const width = right + regionWidth + 12
+  const height = nodeY(Math.max(elements.length, regions.size, 1) - 1) + 26
+  const node = (id: string, name: string, x: number, y: number, nodeWidth: number, kind: 'element' | 'set') => (
+    <g key={id}
+      className={`membership-node membership-node-${kind} ${focused.has(id) ? 'is-focused' : ''}`}
+      data-membership-node={kind}
+      {...svgInteraction(id, onHoverObject, onActivateObject)}
+      aria-label={`${kind === 'set' ? 'Set' : 'Element'} ${name}`}
+    >
+      <rect x={x} y={y - 13} width={nodeWidth} height="26" rx="8" />
+      <text x={x + 12} y={y} dominantBaseline="central">{name}</text>
+    </g>
+  )
+
+  return <>
+    <div className="membership-legend" aria-label="Connection key">
+      <span><i /> Member</span>
+      <span><i className="is-negative" /> Not a member</span>
+      <span><i className="is-conflicting" /> Conflicting statements</span>
+    </div>
+    <div className="membership-graph-scroll" tabIndex={0} role="region" aria-label="Set membership">
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="group" aria-label="Membership connections">
+        <text className="membership-heading" x={left} y="24">{elements.length > 0 ? 'Elements' : 'No declared elements'}</text>
+        <text className="membership-heading" x={right} y="24">Sets</text>
+        {elements.flatMap((element, index) => [...(memberships.get(element) ?? [])].map(([region, flags]) => {
+          const fromY = nodeY(index)
+          const toY = regionY.get(region)!
+          const middle = (edgeStart + right) / 2
+          const relation = flags === 1 ? '∈' : flags === 2 ? '∉' : '∈ and ∉'
+          const state = flags === 1 ? 'member' : flags === 2 ? 'nonmember' : 'conflicting'
+          const description = `${element} ${relation} ${regions.get(region)}`
+          return <path key={`${element}:${region}`}
+            className={`membership-edge ${state} ${focused.has(element) || focused.has(region) ? 'is-focused' : ''}`}
+            data-membership={state}
+            d={`M ${edgeStart} ${fromY} C ${middle} ${fromY}, ${middle} ${toY}, ${right} ${toY}`}
+            role="img" aria-label={description}
+          ><title>{description}</title></path>
+        }))}
+        {elements.map((name, index) => node(name, name, left, nodeY(index), elementWidth, 'element'))}
+        {[...regions].map(([id, name], index) => node(id, name, right, nodeY(index), regionWidth, 'set'))}
+      </svg>
+    </div>
+    {relations.size > 0 && <ul className="diagram-graph-relations" aria-label="Set relations">
+      {[...relations].map(([id, relation]) => <li key={id}>{relation}</li>)}
+    </ul>}
+  </>
+}
+
 export function ProofDiagram({ ast, activeStepId, selectedStepId, hoveredObject, onHoverObject, onActivateObject, onSelectStep }: ProofDiagramProps) {
   const idPrefix = useId().replace(/:/g, '')
   const declaredSets = [...new Set(ast.declarations.filter((item) => item.kind === 'SetDeclaration').flatMap((item) => item.names))]
@@ -306,20 +431,49 @@ export function ProofDiagram({ ast, activeStepId, selectedStepId, hoveredObject,
   const step = ast.steps.find((candidate) => candidate.id === activeStepId) ?? ast.steps[0]
   const expression = primaryExpression(ast, activeStepId)
   const directRelation = directSubset(expression)
-  const baseLayout = layoutSetCircles(visualSets)
-  const subsetEdges = proofSubsetEdges(ast)
-  const nestedCircles = layoutSubsetCircles(visualSets, subsetEdges)
-  const circles = nestedCircles.length ? nestedCircles : baseLayout.circles
-  const { width, height } = baseLayout
-  const circleByName = new Map(circles.map((circle) => [circle.name, circle]))
   const stepFocus = deriveDiagramStepFocus(ast, activeStepId)
   const hoveredExpression = findExpression(ast, hoveredObject)
   const hoverFocus: DiagramStepFocus = { sets: [], elements: [], operations: [] }
   if (hoveredExpression) collectFocus(hoveredExpression, new Set(declaredSets), new Set(declaredElements), hoverFocus)
   const hasObjectFocus = Boolean(hoveredObject)
   const focusedSets = new Set(hasObjectFocus ? hoverFocus.sets : stepFocus.sets)
-  if (!hasObjectFocus && step?.justification === 'transitivity') subsetEdges.flat().forEach((name) => focusedSets.add(name))
   const focusedElements = new Set(hasObjectFocus ? hoverFocus.elements : stepFocus.elements)
+  const objectRoles = Object.fromEntries([...declaredSets.map((name, index) => [name, `semantic-set-${index % 4}`]), ...declaredElements.map((name) => [name, 'semantic-element'])])
+  const footer = <>
+    <div className="diagram-reading">
+      {step && <span>Step {step.id}</span>}
+      <strong className="diagram-math">{(step?.conclusions ?? [ast.goal.expression]).map((conclusion, index) => <span key={index}><InteractiveExpression expression={conclusion} hoveredObject={hoveredObject} onHoverObject={onHoverObject} onActivateObject={onActivateObject} objectRoles={objectRoles} />{index < (step?.conclusions.length ?? 1) - 1 ? ', ' : ''}</span>)}</strong>
+    </div>
+    <ProofStepControls stepIds={ast.steps.map((candidate) => candidate.id)} selectedStepId={selectedStepId} onSelectStep={onSelectStep} location="diagram" />
+  </>
+  const graphView = () => <div className="proof-diagram layout-membership">
+    <MembershipGraph
+      expressions={expressionsThroughStep(ast, activeStepId)}
+      sets={declaredSets}
+      elements={declaredElements}
+      focused={new Set([...focusedSets, ...focusedElements, ...stepFocus.operations])}
+      onHoverObject={onHoverObject}
+      onActivateObject={onActivateObject}
+    />
+    {footer}
+  </div>
+
+  if (visualSets.length > 4 || !declaredSets.length) return graphView()
+
+  const baseLayout = layoutSetCircles(visualSets)
+  const subsetEdges = proofSubsetEdges(ast)
+  const nestedCircles = layoutSubsetCircles(visualSets, subsetEdges)
+  const circles = nestedCircles.length ? nestedCircles : baseLayout.circles
+  const { width, height } = baseLayout
+  const circleByName = new Map(circles.map((circle) => [circle.name, circle]))
+  if (!hasObjectFocus && step?.justification === 'transitivity') subsetEdges.flat().forEach((name) => focusedSets.add(name))
+  const stableElementStepId = ast.steps.at(-1)?.id ?? null
+  const elementPositions: { x: number; y: number }[] = []
+  for (const name of declaredElements) {
+    const point = findElementPosition(ast, stableElementStepId, name, circles, universeNames, width, height, elementPositions)
+    if (!point) return graphView()
+    elementPositions.push(point)
+  }
   const regions = collectProofRegions(ast)
   const maskItems = new Map<string, ExpressionNode>()
   const registerMask = (item: ExpressionNode) => {
@@ -343,15 +497,11 @@ export function ProofDiagram({ ast, activeStepId, selectedStepId, hoveredObject,
   const relationOperandRoles = new Map(relationOperands.map((operand, index) => [expressionIdentity(operand), index === 0 ? 'relation-source' : 'relation-target']))
   const regionLayers = new Map(regions)
   relationOperands.forEach((operand) => regionLayers.set(expressionIdentity(operand), operand))
-  const stableElementStepId = ast.steps.at(-1)?.id ?? null
-  const elementPositions = new Map(declaredElements.map((name) => [name, placeElement(ast, stableElementStepId, name, circles, universeNames, width, height)]))
-  const objectRoles = Object.fromEntries([...declaredSets.map((name, index) => [name, `semantic-set-${index % 4}`]), ...declaredElements.map((name) => [name, 'semantic-element'])])
-  if (!declaredSets.length) return <div className="diagram-empty"><strong>{formatMathExpression(ast.goal.expression)}</strong><span>Select a proof step to explore its role.</span></div>
 
   return <div className={`proof-diagram has-step-focus ${hasObjectFocus ? 'has-object-focus' : ''} ${nestedCircles.length ? 'layout-subset' : 'layout-venn'}`}>
     <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Diagram for step ${step?.id ?? 1}: ${(step?.conclusions ?? [ast.goal.expression]).map(formatMathExpression).join(' and ')}`}>
       <defs>
-        {declaredSets.map((name) => { const circle = circleByName.get(name); return <mask id={maskIds.get(name)} key={name} maskUnits="userSpaceOnUse"><rect width={width} height={height} fill="black" />{universeNames.has(name) ? <rect x="28" y="18" width={width - 56} height={height - 58} rx="10" fill="white" /> : circle && <circle cx={circle.cx} cy={circle.cy} r={circle.r} fill="white" />}</mask> })}
+        {declaredSets.map((name) => { const circle = circleByName.get(name); return <mask id={maskIds.get(name)} key={name} maskUnits="userSpaceOnUse"><rect width={width} height={height} fill="black" />{universeNames.has(name) ? <rect x="28" y="18" width={width - 56} height={height - 58} rx="10" fill="white" /> : circle && <SetShape shape={circle} fill="white" />}</mask> })}
         {[...maskItems.values()].filter((item) => item.kind === 'Call').reverse().map((item) => <mask id={maskIds.get(expressionIdentity(item))} key={expressionIdentity(item)} maskUnits="userSpaceOnUse"><rect width={width} height={height} fill="black" />{maskContent(item, maskIds, circleByName, width, height)}</mask>)}
       </defs>
       {universeNames.size > 0
@@ -371,16 +521,15 @@ export function ProofDiagram({ ast, activeStepId, selectedStepId, hoveredObject,
         return <rect key={identity} className={`semantic-region interactive-diagram-object region-${(topLevelIndex ?? index) % 3} ${relationRole} ${visible ? 'is-step-focused' : ''} ${hoveredObject === identity ? 'is-focused' : ''}`} width={width} height={height} mask={`url(#${maskIds.get(identity)})`} {...svgInteraction(identity, onHoverObject, onActivateObject)} />
       })}
       {circles.map((circle) => { const colorIndex = declaredSets.indexOf(circle.name) % 6; const subsetRole = directRelation?.[0] === circle.name ? 'subset-source-set' : directRelation?.[1] === circle.name ? 'subset-target-set' : ''; const coincident = circles.filter((candidate) => candidate.cx === circle.cx && candidate.cy === circle.cy && candidate.r === circle.r); const coincidentIndex = coincident.findIndex((candidate) => candidate.name === circle.name); const equivalentClass = coincident.length > 1 ? coincidentIndex === 0 ? 'equivalent-primary' : 'equivalent-secondary' : ''; const labelX = coincident.length > 1 ? circle.cx + (coincidentIndex === 0 ? -circle.r * .62 : circle.r * .38) : circle.cx - circle.r * .58; return <g className={`set-group interactive-diagram-object ${subsetRole} ${equivalentClass} ${focusedSets.has(circle.name) ? 'is-step-focused' : ''} ${hoveredObject === circle.name ? 'is-focused' : ''}`} key={circle.name} data-set={circle.name} {...svgInteraction(circle.name, onHoverObject, onActivateObject)}>
-        <circle className={`set-context set-fill set-color-${colorIndex}`} cx={circle.cx} cy={circle.cy} r={circle.r} />
-        <circle className={`set-outline set-color-${colorIndex}`} cx={circle.cx} cy={circle.cy} r={Math.max(1, circle.r - coincidentIndex * 5)} />
-        <text className={`set-name set-color-${colorIndex}`} x={labelX} y={circle.cy - circle.r + 20}>{circle.name}</text>
+        <SetShape shape={circle} className={`set-context set-fill set-color-${colorIndex}`} />
+        <SetShape shape={circle} inset={coincidentIndex * 5} className={`set-outline set-color-${colorIndex}`} />
+        <text className={`set-name set-color-${colorIndex}`} x={circle.ellipse?.labelX ?? labelX} y={circle.ellipse?.labelY ?? circle.cy - circle.r + 20}>{circle.name}</text>
       </g> })}
-      {declaredElements.map((name, index) => { const point = elementPositions.get(name) ?? { x: width / 2, y: height / 2 }; return <g key={name} className={`element interactive-diagram-object ${focusedElements.has(name) ? 'is-step-focused' : ''} ${hoveredObject === name ? 'is-focused' : ''}`} {...svgInteraction(name, onHoverObject, onActivateObject)}><circle cx={point.x} cy={point.y} r="5" /><text x={point.x + 10} y={point.y - 9 - index * 2}>{name}</text></g> })}
+      {declaredElements.map((name, index) => {
+        const point = elementPositions[index]
+        return <g key={name} className={`element interactive-diagram-object ${focusedElements.has(name) ? 'is-step-focused' : ''} ${hoveredObject === name ? 'is-focused' : ''}`} {...svgInteraction(name, onHoverObject, onActivateObject)}><circle cx={point.x} cy={point.y} r="5" /><text x={point.x + 10} y={point.y - 9}>{name}</text></g>
+      })}
     </svg>
-    <div className="diagram-reading">
-      <span>Step {step?.id}</span>
-      <strong className="diagram-math">{(step?.conclusions ?? [ast.goal.expression]).map((conclusion, index) => <span key={index}><InteractiveExpression expression={conclusion} hoveredObject={hoveredObject} onHoverObject={onHoverObject} onActivateObject={onActivateObject} objectRoles={objectRoles} />{index < (step?.conclusions.length ?? 1) - 1 ? ', ' : ''}</span>)}</strong>
-    </div>
-    <ProofStepControls stepIds={ast.steps.map((candidate) => candidate.id)} selectedStepId={selectedStepId} onSelectStep={onSelectStep} location="diagram" />
+    {footer}
   </div>
 }

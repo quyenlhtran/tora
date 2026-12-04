@@ -55,6 +55,14 @@ export function tokenize(source: string): Token[] {
       tokens.push({ kind: 'arrow', lexeme: source.slice(start, index), start, end: index, line: startLine, column: startColumn })
       continue
     }
+    if (char === '∈' || char === '∉' || char === '\\') {
+      const operator = char === '\\' ? /^\\(?:notin|in)(?![A-Za-z0-9_])/.exec(source.slice(index))?.[0] : char
+      if (operator) {
+        for (const _ of operator) advance()
+        tokens.push({ kind: 'membership', lexeme: operator, start, end: index, line: startLine, column: startColumn })
+        continue
+      }
+    }
     if (punctuation[char]) {
       advance()
       tokens.push({ kind: punctuation[char], lexeme: char, start, end: index, line: startLine, column: startColumn })

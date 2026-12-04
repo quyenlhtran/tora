@@ -1,0 +1,15 @@
+// A is a subset of the union of A, B, C, and D
+sets: A, B, C, D
+elements: x, y, z
+
+hypotheses:
+  y ∈ A
+  z ∈ D
+
+goal: subset(A, union(union(A, B), union(C, D)))
+
+proof:
+  [1] assume -> x ∈ A
+  [2] def_union([1]) -> x ∈ union(A, B)
+  [3] def_union([2]) -> x ∈ union(union(A, B), union(C, D))
+  [4] def_subset(x, [1], [3]) -> subset(A, union(union(A, B), union(C, D)))

@@ -11,6 +11,7 @@ export type TokenKind =
   | 'lbracket'
   | 'rbracket'
   | 'arrow'
+  | 'membership'
   | 'eof'
 
 export interface Token extends SourceSpan {

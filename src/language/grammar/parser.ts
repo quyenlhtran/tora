@@ -111,6 +111,20 @@ class Parser {
   }
 
   private expression(): ExpressionNode {
+    const left = this.primaryExpression()
+    if (!this.match('membership')) return left
+
+    const operator = this.previous().lexeme
+    const right = this.primaryExpression()
+    return {
+      kind: 'Call',
+      callee: operator === '∉' || operator === '\\notin' ? 'not_member' : 'member',
+      arguments: [left, right],
+      span: { ...left.span, end: right.span.end },
+    }
+  }
+
+  private primaryExpression(): ExpressionNode {
     if (this.match('lbracket')) {
       const start = this.previous()
       const number = this.consume('number', 'Expected a step number inside the reference.', 'Use a whole number, for example `[1]`.')

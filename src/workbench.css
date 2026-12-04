@@ -148,10 +148,12 @@ code, pre, textarea, .line-numbers { font-family: Consolas, 'Courier New', monos
 .proof-thumbnail .thumb-set-a { fill: #b9d8ff; }
 .proof-thumbnail .thumb-set-b { fill: #c7f0dc; }
 .proof-thumbnail .thumb-set-c { fill: #f6d8b8; }
+.proof-thumbnail .thumb-set-d { fill: #f2cbe5; }
 .proof-thumbnail .thumb-outline { fill: none; stroke-width: 1.35; }
 .proof-thumbnail .thumb-outline-a { stroke: #1769d2; }
 .proof-thumbnail .thumb-outline-b { stroke: #169565; }
 .proof-thumbnail .thumb-outline-c { stroke: #c25a12; }
+.proof-thumbnail .thumb-outline-d { stroke: #b44593; }
 .proof-thumbnail .thumb-focus { fill: #5c87c2; opacity: .82; }
 .proof-thumbnail .thumb-union { fill: #6f9ed3; opacity: .48; }
 .proof-thumbnail .thumb-complement { fill: #92afd0; opacity: .62; }
@@ -349,6 +351,25 @@ textarea:focus { box-shadow: inset 3px 0 0 rgba(76, 111, 168, .35); }
 .diagram-empty span { font-family: var(--panel-font); font-size: var(--panel-text-size); line-height: 1.5; }
 .proof-diagram { width: min(100%, 560px); padding: 18px 24px 14px; }
 .proof-diagram svg { width: 100%; max-height: 330px; display: block; overflow: visible; }
+.proof-diagram.layout-membership { width: 100%; min-width: 0; }
+.membership-graph-scroll { max-height: 330px; overflow: auto; border: 1px solid #dfe7f0; border-radius: 8px; }
+.proof-diagram .membership-graph-scroll svg { width: auto; max-height: none; margin-inline: auto; }
+.membership-heading { fill: #465a70; font-size: 13px; font-weight: 650; }
+.membership-node { cursor: pointer; }
+.membership-node rect { fill: #f2f6fc; stroke: #a9bed7; }
+.membership-node-element rect { fill: #f5effb; stroke: #c3addf; }
+.membership-node text { fill: #273d59; font-size: 13px; }
+.membership-node:is(.is-focused, :focus-visible) rect { stroke: #1769d2; stroke-width: 2; }
+.membership-edge { fill: none; stroke: #4081c7; stroke-width: 1.5; }
+.membership-edge.nonmember { stroke: #ae4935; stroke-dasharray: 5 4; }
+.membership-edge.conflict { stroke: #8055ab; stroke-dasharray: 7 3 2 3; }
+.membership-edge:is(.is-focused, :hover) { stroke-width: 2.75; }
+.membership-legend { display: flex; flex-wrap: wrap; gap: .25rem .85rem; margin: 0 0 .5rem; color: #465a70; font-size: .75rem; }
+.membership-legend span { display: inline-flex; align-items: center; gap: .35rem; }
+.membership-legend i { width: 1rem; border-top: 2px solid #4081c7; }
+.membership-legend .is-negative { border-top: 2px dashed #ae4935; }
+.membership-legend .is-conflicting { border-top: 2px dotted #8055ab; }
+.diagram-graph-relations { display: flex; flex-wrap: wrap; gap: .35rem .85rem; margin: .75rem 0; padding: 0; list-style: none; }
 .set-context { fill: #f1f5fa; opacity: .72; }
 .set-outline { fill: none; stroke: #8296ad; stroke-width: 2; transition: stroke 150ms ease, stroke-width 150ms ease; }
 .active-region { fill: #91bde8; opacity: .78; transition: opacity 150ms ease; }
@@ -580,7 +601,6 @@ textarea:focus { box-shadow: inset 3px 0 0 rgba(76, 111, 168, .35); }
 .proof-diagram.has-step-focus .semantic-region.relation-source.is-step-focused { opacity: .82; }
 .proof-diagram.has-step-focus .set-group.is-step-focused .set-outline { stroke-width: 3; }
 .proof-diagram.has-step-focus .active-region.is-step-focused { opacity: .88; }
-.proof-diagram.has-step-focus .element.is-step-focused { transform: scale(1.12); transform-origin: center; }
 .proof-diagram.has-object-focus .set-context,
 .proof-diagram.has-object-focus .set-outline,
 .proof-diagram.has-object-focus .set-name,
@@ -597,7 +617,7 @@ textarea:focus { box-shadow: inset 3px 0 0 rgba(76, 111, 168, .35); }
 .proof-diagram.has-object-focus .set-group.is-step-focused,
 .proof-diagram.has-object-focus .semantic-region.is-step-focused,
 .proof-diagram.has-object-focus .element.is-step-focused { opacity: 1; }
-.proof-diagram.focus-element .element { opacity: 1; transform: scale(1.12); transform-origin: center; }
+.proof-diagram.focus-element .element { opacity: 1; }
 .proof-diagram.focus-operation .active-region { opacity: .9; }
 .proof-diagram.focus-member .set-context, .proof-diagram.focus-member .set-outline, .proof-diagram.focus-member .set-name, .proof-diagram.focus-member .active-region, .proof-diagram.focus-member .element { opacity: 1; }
 .proof-diagram.has-object-focus .active-region, .proof-diagram.has-object-focus .element { animation: diagram-focus-pulse 760ms ease both; }

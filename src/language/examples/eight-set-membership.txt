@@ -1,0 +1,20 @@
+// Explore membership across eight sets and eight elements.
+sets: A, B, C, D, E, F, G, H
+elements: x, y, z, u, v, w, p, q
+
+hypotheses:
+  x ∈ A
+  y ∈ B
+  z ∈ C
+  u ∈ D
+  v ∈ E
+  w ∈ F
+  p ∈ G
+  q ∈ H
+  q ∉ A
+
+goal: q ∈ union(A, H)
+
+proof:
+  [1] given(q ∈ H) => q ∈ H
+  [2] def_union([1]) => q ∈ union(A, H)
