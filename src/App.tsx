@@ -18,7 +18,7 @@ import {
   type ExampleName,
   parseTora,
 } from './language'
-import { LineNumbers, NaturalProof, ParsedStructure, ProofDiagram } from './render'
+import { DiagnosticPanel, LineNumbers, NaturalProof, ParsedStructure, ProofDiagram } from './render'
 
 type SidebarTab = 'examples' | 'guide' | 'blank'
 type Divider = 'sidebar' | 'editor' | 'structure'
@@ -436,6 +436,15 @@ export default function App({ initialExample = 'Intersection subset' }: { initia
     })
   }
 
+  const locateDiagnostic = () => {
+    if (!result || result.ok) return
+    const lines = compiledSource?.split('\n') ?? []
+    const offset = lines.slice(0, result.diagnostic.line - 1).reduce((sum, line) => sum + line.length + 1, 0)
+      + result.diagnostic.column - 1
+    editorRef.current?.focus()
+    editorRef.current?.setSelectionRange(offset, offset + result.diagnostic.length)
+  }
+
   return (
     <div
       className="workbench"
@@ -627,6 +636,11 @@ proof:
                 : 'Ready. Edit the program and press compile.'}</p>
             {sourceChanged && <small>Source changed; compile again.</small>}
           </div>
+          {result && !result.ok && !sourceChanged && compiledSource !== null && <DiagnosticPanel
+            source={compiledSource}
+            diagnostic={result.diagnostic}
+            onLocate={locateDiagnostic}
+          />}
         </section>}
 
         {editorOpen && outputOpen && <div

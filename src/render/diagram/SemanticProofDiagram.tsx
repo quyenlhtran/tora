@@ -94,30 +94,75 @@ function directSubset(expression: ExpressionNode): [string, string] | null {
   return left.kind === 'Identifier' && right.kind === 'Identifier' ? [left.name, right.name] : null
 }
 
-function directSubsetEdges(ast: ProgramNode, activeStepId: number | null) {
-  const foundIndex = ast.steps.findIndex((step) => step.id === activeStepId)
-  const activeIndex = foundIndex < 0 ? 0 : foundIndex
-  const expressions = [...ast.hypotheses.map((item) => item.expression), ...ast.steps.slice(0, activeIndex + 1).flatMap((step) => step.conclusions)]
+/** All direct subset facts in a proof. Layout uses these once so navigation never moves the sets. */
+export function proofSubsetEdges(ast: ProgramNode) {
+  const expressions = [
+    ...ast.hypotheses.map((item) => item.expression),
+    ast.goal.expression,
+    ...ast.steps.flatMap((step) => step.conclusions),
+  ]
   return expressions.map(directSubset).filter((edge): edge is [string, string] => Boolean(edge))
 }
 
-/** Direct subset relations use nested circles; A inside B is now literal geometry. */
+/**
+ * Direct subset relations use nested circles. Mutually contained sets share the
+ * same geometry, which represents equality without making the picture flip.
+ */
 export function layoutSubsetCircles(names: string[], edges: [string, string][]): SetCircle[] {
   if (!edges.length) return []
-  const depth = new Map(names.map((name) => [name, 0]))
-  for (let pass = 0; pass < names.length; pass++) {
-    edges.forEach(([inner, outer]) => depth.set(inner, Math.max(depth.get(inner) ?? 0, (depth.get(outer) ?? 0) + 1)))
+  const validEdges = edges.filter(([inner, outer]) => names.includes(inner) && names.includes(outer))
+  const related = new Set(validEdges.flat())
+  const reachable = new Map(names.map((name) => [name, new Set([name])]))
+  validEdges.forEach(([inner, outer]) => reachable.get(inner)?.add(outer))
+  for (const through of names) for (const inner of names) {
+    if (!reachable.get(inner)?.has(through)) continue
+    reachable.get(through)?.forEach((outer) => reachable.get(inner)?.add(outer))
   }
-  const related = new Set(edges.flat())
-  const ordered = names.filter((name) => related.has(name)).sort((a, b) => (depth.get(a) ?? 0) - (depth.get(b) ?? 0))
-  const nested = ordered.map((name, index) => ({
-    name,
-    cx: 202 - index * 8,
-    cy: 124 + index * 7,
-    r: Math.max(34, 104 - index * 29),
-  }))
+
+  const groupFor = new Map<string, string>()
+  names.forEach((name) => {
+    const equivalent = names.filter((candidate) => reachable.get(name)?.has(candidate) && reachable.get(candidate)?.has(name))
+    groupFor.set(name, equivalent.sort().join('\u0000'))
+  })
+  const groupNames = [...new Set([...groupFor.values()])]
+  const groupOuters = new Map(groupNames.map((group) => [group, new Set<string>()]))
+  validEdges.forEach(([inner, outer]) => {
+    const innerGroup = groupFor.get(inner)!
+    const outerGroup = groupFor.get(outer)!
+    if (innerGroup !== outerGroup) groupOuters.get(innerGroup)?.add(outerGroup)
+  })
+  const depthMemo = new Map<string, number>()
+  const groupDepth = (group: string): number => {
+    const known = depthMemo.get(group)
+    if (known !== undefined) return known
+    const outers = [...(groupOuters.get(group) ?? [])]
+    const depth = outers.length ? 1 + Math.max(...outers.map(groupDepth)) : 0
+    depthMemo.set(group, depth)
+    return depth
+  }
+
+  const nested = names.filter((name) => related.has(name)).map((name) => {
+    const depth = groupDepth(groupFor.get(name)!)
+    return {
+      name,
+      cx: 202 - depth * 8,
+      cy: 124 + depth * 7,
+      r: Math.max(34, 104 - depth * 29),
+    }
+  })
   const unrelated = names.filter((name) => !related.has(name)).map((name, index) => ({ name, cx: 348, cy: 76 + index * 82, r: 38 }))
   return [...nested, ...unrelated]
+}
+
+function collectProofRegions(ast: ProgramNode) {
+  const regions = new Map<string, ExpressionNode>()
+  ast.hypotheses.forEach((item) => collectRegions(item.expression, regions))
+  collectRegions(ast.goal.expression, regions)
+  ast.steps.forEach((step) => {
+    collectRegions(step.rule, regions)
+    step.conclusions.forEach((conclusion) => collectRegions(conclusion, regions))
+  })
+  return regions
 }
 
 function collectRegions(expression: ExpressionNode, regions = new Map<string, ExpressionNode>()) {
@@ -262,13 +307,8 @@ export function ProofDiagram({ ast, activeStepId, selectedStepId, hoveredObject,
   const expression = primaryExpression(ast, activeStepId)
   const directRelation = directSubset(expression)
   const baseLayout = layoutSetCircles(visualSets)
-  const accumulatedSubsetEdges = directSubsetEdges(ast, activeStepId)
-  const subsetEdges = directRelation
-    ? step?.justification === 'transitivity' && !accumulatedSubsetEdges.some(([inner, outer]) => inner === directRelation[1] && outer === directRelation[0])
-      ? accumulatedSubsetEdges
-      : [directRelation]
-    : accumulatedSubsetEdges
-  const nestedCircles = directRelation ? layoutSubsetCircles(visualSets, subsetEdges) : []
+  const subsetEdges = proofSubsetEdges(ast)
+  const nestedCircles = layoutSubsetCircles(visualSets, subsetEdges)
   const circles = nestedCircles.length ? nestedCircles : baseLayout.circles
   const { width, height } = baseLayout
   const circleByName = new Map(circles.map((circle) => [circle.name, circle]))
@@ -280,8 +320,7 @@ export function ProofDiagram({ ast, activeStepId, selectedStepId, hoveredObject,
   const focusedSets = new Set(hasObjectFocus ? hoverFocus.sets : stepFocus.sets)
   if (!hasObjectFocus && step?.justification === 'transitivity') subsetEdges.flat().forEach((name) => focusedSets.add(name))
   const focusedElements = new Set(hasObjectFocus ? hoverFocus.elements : stepFocus.elements)
-  const regions = collectRegions(expression)
-  if (hoveredExpression) collectRegions(hoveredExpression, regions)
+  const regions = collectProofRegions(ast)
   const maskItems = new Map<string, ExpressionNode>()
   const registerMask = (item: ExpressionNode) => {
     maskItems.set(expressionIdentity(item), item)
@@ -304,7 +343,8 @@ export function ProofDiagram({ ast, activeStepId, selectedStepId, hoveredObject,
   const relationOperandRoles = new Map(relationOperands.map((operand, index) => [expressionIdentity(operand), index === 0 ? 'relation-source' : 'relation-target']))
   const regionLayers = new Map(regions)
   relationOperands.forEach((operand) => regionLayers.set(expressionIdentity(operand), operand))
-  const elementPositions = new Map(declaredElements.map((name) => [name, placeElement(ast, activeStepId, name, circles, universeNames, width, height)]))
+  const stableElementStepId = ast.steps.at(-1)?.id ?? null
+  const elementPositions = new Map(declaredElements.map((name) => [name, placeElement(ast, stableElementStepId, name, circles, universeNames, width, height)]))
   const objectRoles = Object.fromEntries([...declaredSets.map((name, index) => [name, `semantic-set-${index % 4}`]), ...declaredElements.map((name) => [name, 'semantic-element'])])
   if (!declaredSets.length) return <div className="diagram-empty"><strong>{formatMathExpression(ast.goal.expression)}</strong><span>Select a proof step to explore its role.</span></div>
 
@@ -330,10 +370,10 @@ export function ProofDiagram({ ast, activeStepId, selectedStepId, hoveredObject,
         const visible = topLevelIndex !== undefined || Boolean(relationRole) || hoveredObject === identity
         return <rect key={identity} className={`semantic-region interactive-diagram-object region-${(topLevelIndex ?? index) % 3} ${relationRole} ${visible ? 'is-step-focused' : ''} ${hoveredObject === identity ? 'is-focused' : ''}`} width={width} height={height} mask={`url(#${maskIds.get(identity)})`} {...svgInteraction(identity, onHoverObject, onActivateObject)} />
       })}
-      {circles.map((circle) => { const colorIndex = declaredSets.indexOf(circle.name) % 6; const subsetRole = directRelation?.[0] === circle.name ? 'subset-source-set' : directRelation?.[1] === circle.name ? 'subset-target-set' : ''; return <g className={`set-group interactive-diagram-object ${subsetRole} ${focusedSets.has(circle.name) ? 'is-step-focused' : ''} ${hoveredObject === circle.name ? 'is-focused' : ''}`} key={circle.name} data-set={circle.name} {...svgInteraction(circle.name, onHoverObject, onActivateObject)}>
+      {circles.map((circle) => { const colorIndex = declaredSets.indexOf(circle.name) % 6; const subsetRole = directRelation?.[0] === circle.name ? 'subset-source-set' : directRelation?.[1] === circle.name ? 'subset-target-set' : ''; const coincident = circles.filter((candidate) => candidate.cx === circle.cx && candidate.cy === circle.cy && candidate.r === circle.r); const coincidentIndex = coincident.findIndex((candidate) => candidate.name === circle.name); const equivalentClass = coincident.length > 1 ? coincidentIndex === 0 ? 'equivalent-primary' : 'equivalent-secondary' : ''; const labelX = coincident.length > 1 ? circle.cx + (coincidentIndex === 0 ? -circle.r * .62 : circle.r * .38) : circle.cx - circle.r * .58; return <g className={`set-group interactive-diagram-object ${subsetRole} ${equivalentClass} ${focusedSets.has(circle.name) ? 'is-step-focused' : ''} ${hoveredObject === circle.name ? 'is-focused' : ''}`} key={circle.name} data-set={circle.name} {...svgInteraction(circle.name, onHoverObject, onActivateObject)}>
         <circle className={`set-context set-fill set-color-${colorIndex}`} cx={circle.cx} cy={circle.cy} r={circle.r} />
-        <circle className={`set-outline set-color-${colorIndex}`} cx={circle.cx} cy={circle.cy} r={circle.r} />
-        <text className={`set-name set-color-${colorIndex}`} x={circle.cx - circle.r * .58} y={circle.cy - circle.r + 20}>{circle.name}</text>
+        <circle className={`set-outline set-color-${colorIndex}`} cx={circle.cx} cy={circle.cy} r={Math.max(1, circle.r - coincidentIndex * 5)} />
+        <text className={`set-name set-color-${colorIndex}`} x={labelX} y={circle.cy - circle.r + 20}>{circle.name}</text>
       </g> })}
       {declaredElements.map((name, index) => { const point = elementPositions.get(name) ?? { x: width / 2, y: height / 2 }; return <g key={name} className={`element interactive-diagram-object ${focusedElements.has(name) ? 'is-step-focused' : ''} ${hoveredObject === name ? 'is-focused' : ''}`} {...svgInteraction(name, onHoverObject, onActivateObject)}><circle cx={point.x} cy={point.y} r="5" /><text x={point.x + 10} y={point.y - 9 - index * 2}>{name}</text></g> })}
     </svg>

@@ -282,6 +282,18 @@ textarea:focus { box-shadow: inset 3px 0 0 rgba(76, 111, 168, .35); }
 .statusbar.success p { color: var(--success); }
 .statusbar.error { border-top-color: var(--error); background: var(--error-bg); }
 .statusbar.error p, .statusbar.error > small { color: var(--error); }
+.diagnostic-panel { padding: 12px 14px 14px; border-top: 1px solid #e5a3a3; background: #fff7f7; color: #6f1d1d; font-size: 12px; }
+.diagnostic-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.diagnostic-heading > div { display: flex; align-items: center; gap: 8px; }
+.diagnostic-heading strong { font-size: 13px; }
+.diagnostic-heading code { padding: 2px 5px; border-radius: 3px; background: #f6dede; color: #8d2727; font-size: 10px; }
+.diagnostic-heading button { padding: 3px 6px; border: 1px solid #d99a9a; border-radius: 4px; background: #fff; color: #8d2727; font: inherit; cursor: pointer; }
+.diagnostic-heading button:hover { border-color: #a94141; background: #fff0f0; }
+.diagnostic-panel > p { margin: 8px 0 0; line-height: 1.45; }
+.diagnostic-panel pre { margin: 9px 0 0; padding: 8px 10px; overflow-x: auto; border: 1px solid #edd0d0; border-radius: 4px; background: #fff; color: #3f2a2a; font: 12px/1.4 Consolas, 'Courier New', monospace; }
+.diagnostic-panel pre span, .diagnostic-panel pre mark { white-space: pre; }
+.diagnostic-panel pre mark { background: transparent; color: #c52f2f; font-weight: 800; }
+.diagnostic-panel .diagnostic-hint { color: #6a3d22; }
 
 .grammar-view { padding: 24px; }
 .grammar-view h2 { margin: 0 0 16px; font-size: 19px; font-weight: 700; line-height: 1.3; }
@@ -540,6 +552,8 @@ textarea:focus { box-shadow: inset 3px 0 0 rgba(76, 111, 168, .35); }
 .proof-diagram.layout-subset .subset-source-set .set-fill { fill: #6fa2dc; opacity: .78; }
 .proof-diagram.layout-subset .subset-source-set .set-outline { stroke: #164f91; stroke-width: 3.5; }
 .proof-diagram.layout-subset .subset-source-set { filter: drop-shadow(0 2px 2px rgba(25, 72, 124, .14)); }
+.proof-diagram.layout-subset .set-group.equivalent-secondary .set-fill { opacity: 0; }
+.proof-diagram.layout-subset .set-group.equivalent-secondary .set-outline { stroke-dasharray: 7 5; }
 .proof-diagram .semantic-region { fill: #4f83bd; opacity: 0; pointer-events: none; }
 .proof-diagram .semantic-region.region-1 { fill: #42a985; }
 .proof-diagram .semantic-region.region-2 { fill: #0b9b75; }

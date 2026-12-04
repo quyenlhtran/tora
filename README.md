@@ -18,8 +18,6 @@ TORA is a browser-based language workbench for writing structured elementary set
 
 TORA currently checks program syntax and structure. It does not verify mathematical correctness.
 
-The workbench interface is visually adapted from the open-source [Penrose editor](https://github.com/penrose/penrose), which is available under the MIT License.
-
 ## Language syntax
 
 A program contains one or more object declarations, an optional hypotheses section, exactly one goal, and a proof section. Each declaration, hypothesis, goal, and proof step must be on its own line. The proof section may be empty.
@@ -160,3 +158,7 @@ npm run preview
 ```
 
 The production preview is available at [http://localhost:5000](http://localhost:5000).
+
+## Acknowledgments
+
+OpenAI Codex has helped with coding on this project.

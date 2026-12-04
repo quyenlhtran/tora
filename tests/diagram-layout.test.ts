@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deriveDiagramStepFocus, layoutSetCircles, layoutSubsetCircles, placeElement } from '../src/render/diagram'
+import { deriveDiagramStepFocus, layoutSetCircles, layoutSubsetCircles, placeElement, proofSubsetEdges } from '../src/render/diagram'
 import { adjacentProofStepId } from '../src/render/proof/ProofStepControls'
 import { examples, parseTora } from '../src/language'
 
@@ -34,6 +34,27 @@ describe('set diagram layout', () => {
     expect(b.r).toBeLessThan(c.r)
     expect(Math.hypot(a.cx - b.cx, a.cy - b.cy) + a.r).toBeLessThan(b.r)
     expect(Math.hypot(b.cx - c.cx, b.cy - c.cy) + b.r).toBeLessThan(c.r)
+  })
+
+  it('uses identical geometry for mutually contained sets', () => {
+    const circles = layoutSubsetCircles(['A', 'B'], [['A', 'B'], ['B', 'A']])
+    const a = circles.find((circle) => circle.name === 'A')!
+    const b = circles.find((circle) => circle.name === 'B')!
+
+    expect(a).toMatchObject({ cx: b.cx, cy: b.cy, r: b.r })
+  })
+
+  it('builds one proof-wide subset scene for every selected step', () => {
+    const parsed = parseTora(examples['Subset chain'])
+    if (!parsed.ok) throw new Error(parsed.diagnostic.message)
+    const edges = proofSubsetEdges(parsed.ast)
+
+    expect(edges).toEqual(expect.arrayContaining([['A', 'B'], ['B', 'C'], ['A', 'C']]))
+    const initialLayout = layoutSubsetCircles(['A', 'B', 'C'], edges)
+    for (const step of parsed.ast.steps) {
+      expect(layoutSubsetCircles(['A', 'B', 'C'], proofSubsetEdges(parsed.ast))).toEqual(initialLayout)
+      expect(deriveDiagramStepFocus(parsed.ast, step.id).sets.length).toBeGreaterThan(0)
+    }
   })
 })
 
